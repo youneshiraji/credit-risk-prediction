@@ -1,4 +1,4 @@
-from sklearn.datasets import make_classification #Importation de la fonction permettant de générer des données pour les classifier
+import os #Importation de os pour retrouver le fichier german.csv à côté du script
 import pandas as pd #Importation de pandas pour la manipulation de données en tableau
 import numpy as np #Importation de numpy pour les calculs numériques et pour les tableaux
 import sklearn.tree as tree #Importation de la bibliothèque scikit-learn pour les arbres de décision
@@ -13,20 +13,16 @@ from sklearn.neighbors import KNeighborsClassifier #Importation du modèle de cl
 from sklearn.tree import DecisionTreeClassifier #Importation du modèle d'arbre de décision
 import matplotlib.pyplot as plt #Importation de la bibliothèque pour tracer les graphiques
 import seaborn as sns #Importation de la bibliothèque pour les graphiques plus avancés
-import matplotlib
-matplotlib.use('TkAgg')
-#Fixe une "RuntimeError" qui ne laisse pas le plt.show() fonctionner correctement
 
 
-#Après certaines études, nous avions jugé qu'omettre la première ligne n'aurait pas de conséquence dramatique sur notre programme
-#et demeurait une très bonne estimation .
-donnees = pd.read_csv('german.csv')
-adonnees=pd.read_csv('german.csv')
+#Le fichier german.csv n'a pas de ligne d'en-tête : header=None permet de garder les 1000 clients
+#(la colonne 20 contient la classe : 1 = bon client, 2 = mauvais client)
+donnees = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'german.csv'), header=None)
 #Fonction qui permet la visualisation du fichier csv envoyé
-Nombredesamples=donnees['1.1'].value_counts()
+Nombredesamples=donnees[20].value_counts()
 print("Le nombre respectif de 1 et de 2 \n"+str(Nombredesamples))
 #Affiche le nombre de samples (Ce qui nous permet de voir la distribution de "1" et de "2" non équirépartis)
-histogramme=donnees.hist(column='1.1', bins=5)
+histogramme=donnees.hist(column=20, bins=5)
 plt.title(f"Nombre de 1 et de 2 (Respectivement de bons et mauvais clients)")
 plt.show()
 donnees = donnees.to_numpy()
@@ -34,14 +30,14 @@ donnees = donnees.to_numpy()
 #Transformation du tableau de données (.csv) en un tableau array (permettant ainsi un meilleur contrôle)
 
 X, y = np.asarray([]), []
-#Initialisation des deux tableaux ( X :999x20, Y:1x20 )
+#Initialisation des deux tableaux ( X :1000x20, y : 1000 )
 for i in donnees:
     X = np.append(X, i[0:20])
 for i in donnees:
     y.append(i[20])
-#Remplir X des observations des colonnes de 1 à 19, et Y des observations de la colonne 20
+#Remplir X des observations des colonnes 0 à 19, et y des observations de la colonne 20
 X = np.array(X).reshape(-1, 20)
-#Rendre X de dimensions 999x20
+#Rendre X de dimensions 1000x20
 y = np.array( y )
 
 enc = preprocessing.OrdinalEncoder()
@@ -59,7 +55,7 @@ def maximum(L):
 X = preprocessing.StandardScaler().fit(X).transform(X)
 #La fonction précédente elle à son tour s'occupe de normaliser la matrice X
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=4)
-#Code s'occupe d'entrainer la machine, le 0.2 veut dire que le programme consacrera 20% des observations à l'entrainement et les autres 80% pour les test
+#Sépare les données : le 0.2 veut dire que le programme consacrera 20% des observations au test et les autres 80% à l'entrainement
 tl = TomekLinks(sampling_strategy='auto', n_jobs=-1)
 X_train, y_train = tl.fit_resample(X_train, y_train)
 # L'undersampling utilisé afin d'équirépartir les observations (Le nombre de 1 ne désavantage pas le nombre de 2)
@@ -186,16 +182,17 @@ for model in models:
         #Permet de visualiser l'arbre de décision avec une profondeur de 4 tout en affichant l'entropie et le gain à chaque étape
     if model['name'] == 'Logistic Regression':
         
-        # fit logistic regression model
-        model = LogisticRegression()
-        model.fit(X, y)
+        # Pour pouvoir tracer la frontière de décision en 2D, on entraîne un modèle séparé
+        # sur les deux premières variables seulement (X1 et X2)
+        modele2D = LogisticRegression()
+        modele2D.fit(X[:, :2], y)
 
         # plot data points and decision boundary
         x_min, x_max = X[:, 0].min() - 1, X[:, 0].max() + 1
         y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
         xx, yy = np.meshgrid(np.arange(x_min, x_max, 0.1),
                             np.arange(y_min, y_max, 0.1))
-        Z = model.predict(np.c_[xx.ravel(), yy.ravel()])
+        Z = modele2D.predict(np.c_[xx.ravel(), yy.ravel()])
         Z = Z.reshape(xx.shape)
         plt.contourf(xx, yy, Z, alpha=0.4)
         plt.scatter(X[:, 0], X[:, 1], c=y, s=20, edgecolor='k')
